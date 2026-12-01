@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="dashboard">
+  <title>Dashboard Audit: Siklus Penjualan & Penagihan</title>
+  <style>
+    :root {
+      --bg-color: #0d1117;
+      --card-bg: #161b22;
+      --border-color: #30363d;
+      --text-main: #c9d1d9;
+      --text-muted: #8b949e;
+      --text-bright: #f0f6fc;
+      --accent: #58a6ff;
+      --accent-lit: #79c0ff;
+      --warning: #d29922;
+      --danger: #f85149;
+      --success: #3fb950;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Dashboard Layout */
+    .sidebar {
+      width: 260px;
+      background: #010409;
+      border-right: 1px solid var(--border-color);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .sidebar-brand {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: bold;
+      color: var(--text-bright);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-left: 8px;
+    }
+
+    .sidebar-brand span {
+      background: var(--accent);
+      color: #000;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .nav-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .nav-item {
+      padding: 10px 16px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-item:hover {
+      background: var(--card-bg);
+      color: var(--text-bright);
+    }
+
+    .nav-item.active {
+      background: rgba(88, 166, 255, 0.1);
+      color: var(--accent);
+      border-left: 3px solid var(--accent);
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 24px 32px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .header-title h1 {
+      font-size: 24px;
+      color: var(--text-bright);
+      margin-bottom: 4px;
+    }
+
+    .header-title p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* KPI Cards */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .kpi-val {
+      font-size: 22px;
+      font-weight: bold;
+      color: var(--text-bright);
+      font-family: var(--font-mono);
+    }
+
+    /* Main Grid: Machine & Data */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 6fr 4fr;
+      gap: 24px;
+      flex: 1;
+    }
+
+    .widget {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Existing Plate Card Adjustments */
+    .plate-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .plate-header {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: rgba(22, 27, 34, 0.9);
+    }
+
+    .viewport {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      background: radial-gradient(circle at 50% 40%, #1f242c 0%, #111418 80%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    svg.anatomy-canvas { width: 100%; height: 100%; }
+
+    .plate-footer {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-color);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      background: #111418;
+    }
+
+    /* Controls Panel */
+    .controls-panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .control-group { display: flex; flex-direction: column; gap: 8px; }
+    .control-label {
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+      text-transform: uppercase; display: flex; justify-content: space-between;
+    }
+    .slider-track { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    
+    .btn-row { display: flex; gap: 8px; }
+    .btn {
+      flex: 1; padding: 6px 10px; background: #21262d; border: 1px solid var(--border-color);
+      color: var(--text-main); border-radius: 4px; font-family: var(--font-mono);
+      font-size: 11px; cursor: pointer; transition: all 0.2s;
+    }
+    .btn:hover { background: #30363d; border-color: #8b949e; }
+    .btn.active { background: #1f6feb; border-color: #58a6ff; color: #fff; }
+    .btn.accept { background: rgba(63, 185, 80, 0.1); border-color: var(--success); color: var(--success); }
+    .btn.accept:hover { background: var(--success); color: #fff; }
+    .btn.reject { background: rgba(248, 81, 73, 0.1); border-color: var(--danger); color: var(--danger); }
+    .btn.reject:hover { background: var(--danger); color: #fff; }
+
+    /* Data Table Widget */
+    .table-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .table-header {
+      padding: 12px 16px;
+      background: #010409;
+      border-bottom: 1px solid var(--border-color);
+      font-weight: bold;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .table-wrapper {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      background: #111418;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    tbody tr:hover { background: rgba(88, 166, 255, 0.05); }
+    
+    tbody tr.active-row {
+      background: rgba(88, 166, 255, 0.15);
+      border-left: 3px solid var(--accent);
+    }
+
+    .badge {
+      display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-family: var(--font-mono);
+    }
+    .badge-danger { background: rgba(248, 81, 73, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+    .badge-success { background: rgba(63, 185, 80, 0.2); color: var(--success); border: 1px solid var(--success); }
+    .badge-warning { background: rgba(210, 153, 34, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+    .badge-info { background: rgba(88, 166, 255, 0.2); color: var(--accent); border: 1px solid var(--accent); }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-color); }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span>CG</span> AUDIT-OS v2.0
+    </div>
+    <ul class="nav-menu">
+      <li class="nav-item">📊 Executive Summary</li>
+      <li class="nav-item active">⚙️ Cutoff & Fraud Rig</li>
+      <li class="nav-item">📑 Substantive Testing</li>
+      <li class="nav-item">📝 AJE Ledger</li>
+      <li class="nav-item">🖨️ Audit Report (SA 700)</li>
+    </ul>
+  </aside>
+
+  <!-- MAIN DASHBOARD CONTENT -->
+  <main class="main-content">
+    
+    <!-- Header -->
+    <header class="header-bar">
+      <div class="header-title">
+        <h1>Siklus Penjualan & Penagihan</h1>
+        <p>Klien: PT JDL // Periode: 31 Desember 2023 // Ref: KKP-B200</p>
+      </div>
+      <div>
+        <span class="badge badge-info" style="font-size: 12px; padding: 6px 12px;">STATUS: IN PROGRESS</span>
+      </div>
+    </header>
+
+    <!-- KPI ROW -->
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <span class="kpi-label">Materiality (TE)</span>
+        <span class="kpi-val" style="color: var(--warning);">Rp 221.25M</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Samples Tested</span>
+        <span class="kpi-val">7 / 7 Docs</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Gross Misstatement</span>
+        <span class="kpi-val" id="kpi-misstatement" style="color: var(--danger);">Rp 2.715M</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Proj. Audit Opinion</span>
+        <span class="kpi-val" id="kpi-opinion" style="color: var(--danger);">ADVERSE</span>
+      </div>
+    </div>
+
+    <!-- MAIN GRID (Rig vs Table) -->
+    <div class="content-grid">
+      
+      <!-- LEFT COL: The Machine -->
+      <div class="widget">
+        <!-- SVG RIG -->
+        <div class="plate-card">
+          <div class="plate-header">
+            <span style="color: var(--accent); font-weight: bold;">FIG 01.4 // COMPARATOR RIG</span>
+            <span style="color: var(--text-muted);">Arens Ch.14 Simulation</span>
+          </div>
+
+          <div class="viewport">
+            <svg class="anatomy-canvas" id="canvas" viewBox="-450 -280 900 560" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <linearGradient id="rail-spec" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#8b949e"/>
+                  <stop offset="50%" stop-color="#f0f6fc"/>
+                  <stop offset="100%" stop-color="#30363d"/>
+                </linearGradient>
+                <linearGradient id="brass-plate" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#d29922"/>
+                  <stop offset="100%" stop-color="#9e6a03"/>
+                </linearGradient>
+                <linearGradient id="laser-beam" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.8"/>
+                  <stop offset="100%" stop-color="#58a6ff" stop-opacity="0.0"/>
+                </linearGradient>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+                </filter>
+              </defs>
+
+              <g id="scene-root">
+                <!-- 1. BASE -->
+                <g id="tier-base">
+                  <polygon points="0,-104 320,80 0,264 -320,80" fill="#1b2128" stroke="#30363d" stroke-width="1.5"/>
+                  <polygon points="0,264 320,80 320,104 0,288" fill="#14181f" stroke="#21262d" stroke-width="1"/>
+                  <polygon points="0,264 -320,80 -320,104 0,288" fill="#0d1117" stroke="#21262d" stroke-width="1"/>
+                  
+                  <ellipse cx="-280" cy="115" rx="14" ry="7" fill="#08090a" stroke="#30363d"/>
+                  <ellipse cx="280" cy="115" rx="14" ry="7" fill="#08090a" stroke="#30363d"/>
+                  <ellipse cx="0" cy="296" rx="18" ry="9" fill="#08090a" stroke="#30363d"/>
+
+                  <polygon points="0,-90 295,75 0,245 -295,75" fill="none" stroke="#0d1117" stroke-width="4"/>
+                  <polygon points="0,-90 295,75 0,245 -295,75" fill="none" stroke="#30363d" stroke-width="1"/>
+
+                  <polygon points="-80,180 80,90 140,125 -20,215" fill="url(#brass-plate)" stroke="#6e4a00" stroke-width="1"/>
+                  <text x="25" y="155" fill="#161b22" font-family="var(--font-mono)" font-size="9" font-weight="bold" transform="rotate(-30 25 155)">MATERIALITY TE: Rp221.25M</text>
+                </g>
+
+                <!-- 2. STRUCTURE -->
+                <g id="tier-structure">
+                  <polygon points="-240,30 -220,20 -220,-80 -240,-70" fill="#21262d" stroke="#30363d"/>
+                  <polygon points="-240,30 -260,20 -260,-80 -240,-70" fill="#161b22" stroke="#30363d"/>
+                  <polygon points="-240,-70 -220,-80 -240,-90 -260,-80" fill="#30363d" stroke="#8b949e"/>
+                  <text x="-295" y="-95" fill="#58a6ff" font-family="var(--font-mono)" font-size="10" font-weight="bold">MAST A: VOUCHING (OCCURRENCE)</text>
+                  <line x1="-240" y1="-70" x2="-240" y2="-90" stroke="#58a6ff" stroke-width="1" stroke-dasharray="2 2"/>
+
+                  <polygon points="240,30 260,20 260,-80 240,-70" fill="#21262d" stroke="#30363d"/>
+                  <polygon points="240,30 220,20 220,-80 240,-70" fill="#161b22" stroke="#30363d"/>
+                  <polygon points="240,-70 260,-80 240,-90 220,-80" fill="#30363d" stroke="#8b949e"/>
+                  <text x="155" y="-95" fill="#3fb950" font-family="var(--font-mono)" font-size="10" font-weight="bold">MAST B: TRACING (COMPLETENESS)</text>
+                  <line x1="240" y1="-70" x2="240" y2="-90" stroke="#3fb950" stroke-width="1" stroke-dasharray="2 2"/>
+
+                  <line x1="-220" y1="-30" x2="220" y2="-30" stroke="url(#rail-spec)" stroke-width="8" stroke-linecap="round"/>
+                  <line x1="-220" y1="10" x2="220" y2="10" stroke="url(#rail-spec)" stroke-width="8" stroke-linecap="round"/>
+
+                  <g id="rule-ticks" stroke="#30363d" stroke-width="1.5">
+                    <line x1="-180" y1="15" x2="-180" y2="22" />
+                    <line x1="-120" y1="15" x2="-120" y2="20" />
+                    <line x1="-60" y1="15" x2="-60" y2="20" />
+                    <line x1="0" y1="15" x2="0" y2="24" stroke="#58a6ff" />
+                    <line x1="60" y1="15" x2="60" y2="20" />
+                    <line x1="120" y1="15" x2="120" y2="20" />
+                    <line x1="180" y1="15" x2="180" y2="22" />
+                  </g>
+                  <text x="-12" y="34" fill="#8b949e" font-family="var(--font-mono)" font-size="9">31-DEC</text>
+                </g>
+
+                <!-- 3. MECHANISM -->
+                <g id="tier-mechanism">
+                  <g id="cutoff-gate" transform="translate(0, 0)">
+                    <ellipse cx="0" cy="-10" rx="36" ry="18" fill="#21262d" stroke="#58a6ff" stroke-width="1.5"/>
+                    <line id="gate-shutter" x1="-30" y1="-10" x2="30" y2="-10" stroke="#79c0ff" stroke-width="3"/>
+                    <text x="-40" y="-24" fill="#79c0ff" font-family="var(--font-mono)" font-size="9">CUTOFF GATE: 31-DEC</text>
+                  </g>
+
+                  <g id="carriage" transform="translate(-60, 0)">
+                    <rect x="-35" y="-35" width="70" height="10" rx="3" fill="#d29922" stroke="#9e6a03" stroke-width="1"/>
+                    <rect x="-35" y="5" width="70" height="10" rx="3" fill="#d29922" stroke="#9e6a03" stroke-width="1"/>
+                    <polygon points="0,-45 40,-25 0,-5 -40,-25" fill="#30363d" stroke="#8b949e" stroke-width="1.5"/>
+                    <polygon points="0,-5 40,-25 40,-15 0,5" fill="#21262d" stroke="#161b22"/>
+                    <polygon points="0,-5 -40,-25 -40,-15 0,5" fill="#161b22" stroke="#0d1117"/>
+                    <cylinder cy="-65" r="12" height="30" />
+                    <path d="M -12,-45 L 12,-45 L 12,-85 L -12,-85 Z" fill="#21262d" stroke="#58a6ff" stroke-width="1.5"/>
+                    <ellipse cx="0" cy="-85" rx="12" ry="6" fill="#58a6ff" filter="url(#glow)"/>
+                    <polygon id="scanner-cone" points="0,-85 -55,120 55,120" fill="url(#laser-beam)" opacity="0.6"/>
+                    <circle cx="0" cy="-35" r="7" fill="#8b949e" stroke="#f0f6fc" stroke-width="1"/>
+                  </g>
+
+                  <g id="siphon-vessel" transform="translate(-160, 110)">
+                    <rect x="-16" y="-60" width="32" height="70" rx="4" fill="rgba(88, 166, 255, 0.08)" stroke="#58a6ff" stroke-width="1.5"/>
+                    <rect id="fluid-level" x="-14" y="-20" width="28" height="28" fill="rgba(248, 81, 73, 0.6)"/>
+                    <line x1="-16" y1="-50" x2="-8" y2="-50" stroke="#58a6ff" stroke-width="1"/>
+                    <line x1="-16" y1="-35" x2="-4" y2="-35" stroke="#58a6ff" stroke-width="1.5"/>
+                    <line x1="-16" y1="-20" x2="-8" y2="-20" stroke="#f85149" stroke-width="1"/>
+                    <text x="-50" y="-68" fill="#f85149" font-family="var(--font-mono)" font-size="9" font-weight="bold">LAPPING: -Rp150M</text>
+                  </g>
+
+                  <g id="dynamometer" transform="translate(160, 100)">
+                    <ellipse cx="0" cy="0" rx="42" ry="24" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+                    <ellipse cx="0" cy="0" rx="36" ry="20" fill="#0d1117" stroke="#21262d"/>
+                    <path d="M -30,0 A 30 16 0 0 1 10,-14" fill="none" stroke="#3fb950" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M 10,-14 A 30 16 0 0 1 30,0" fill="none" stroke="#f85149" stroke-width="3" stroke-linecap="round"/>
+                    <line x1="10" y1="-14" x2="14" y2="-20" stroke="#d29922" stroke-width="2"/>
+                    <text x="18" y="-22" fill="#d29922" font-family="var(--font-mono)" font-size="8">TE LIMIT</text>
+                    <g id="needle-assembly" transform="rotate(50 0 0)">
+                      <polygon points="-2,4 2,4 0,-22" fill="#f85149" filter="url(#glow)"/>
+                      <circle cx="0" cy="0" r="4" fill="#f0f6fc"/>
+                    </g>
+                    <text x="-48" y="32" fill="#c9d1d9" font-family="var(--font-mono)" font-size="9" font-weight="bold">MISSTATEMENT TORQUE</text>
+                  </g>
+
+                  <g id="opinion-semaphore" transform="translate(0, -160)">
+                    <line x1="0" y1="0" x2="0" y2="40" stroke="#8b949e" stroke-width="3"/>
+                    <circle id="opinion-lamp" cx="0" cy="-6" r="16" fill="#f85149" stroke="#f0f6fc" stroke-width="2" filter="url(#glow)"/>
+                    <text id="opinion-flag-text" x="0" y="-2" text-anchor="middle" fill="#fff" font-family="var(--font-mono)" font-size="9" font-weight="bold">ADV</text>
+                    <text x="0" y="-28" text-anchor="middle" fill="#8b949e" font-family="var(--font-mono)" font-size="10">OPINION (SA 705)</text>
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <div class="plate-footer">
+            <div class="telemetry" id="live-telemetry">
+              SAMPLE: INV-8844 // COND: BILL & HOLD // DEVIATION: +Rp760M [OCCURRENCE BREACH]
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="controls-panel">
+          <div class="control-group">
+            <div class="control-label">
+              <span>Timeline Scrubber (Sample Select)</span>
+              <span id="pos-readout" style="color:var(--accent);">INV-8844</span>
+            </div>
+            <input type="range" class="slider-track" id="carriage-slider" min="0" max="6" value="3" step="1">
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Testing Direction</span>
+              <span id="test-direction" style="color:var(--accent);">VOUCHING (BWD)</span>
+            </div>
+            <div class="btn-row">
+              <button class="btn active" id="btn-vouch" onclick="setMode('vouching')">Vouching</button>
+              <button class="btn" id="btn-trace" onclick="setMode('tracing')">Tracing</button>
+              <button class="btn" id="btn-cycle" onclick="triggerPlungerCycle()">Auto Play</button>
+            </div>
+          </div>
+
+          <div class="control-group" style="grid-column: span 2;">
+            <div class="control-label">
+              <span>Proposed Adjusting Journal Entries (AJE 1-5)</span>
+              <span id="aje-status-tag" class="badge badge-danger">CLIENT REJECTED</span>
+            </div>
+            <div class="btn-row" style="margin-top: 4px;">
+              <button class="btn reject" id="btn-reject" onclick="toggleAJE(false)">Reject AJE (Retain Error)</button>
+              <button class="btn accept" id="btn-accept" onclick="toggleAJE(true)">Post 5 AJEs (Correct Error)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COL: Data Table -->
+      <div class="widget">
+        <div class="table-card">
+          <div class="table-header">
+            Audit Sample Ledger (KKP-B200)
+          </div>
+          <div class="table-wrapper">
+            <table id="audit-table">
+              <thead>
+                <tr>
+                  <th>No. Faktur</th>
+                  <th>Nilai (Rp)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="audit-table-body">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  </main>
+
+  <script>
+    // Pure Domain Model & Sample Catalog from KKP-B200 & Arens Ch. 14
+    const AUDIT_SAMPLES = [
+      { id: "INV-8841", client: "PT Indah Makmur", date: "24-Dec-2023", amount: "450M", terms: "FOB Dest", arrive: "28-Dec-2023", pos: -180, status: "OK", finding: "Barang tiba sebelum tutup tahun. Valid." },
+      { id: "INV-8842", client: "PT Samudera", date: "27-Dec-2023", amount: "920M", terms: "FOB Dest", arrive: "04-Jan-2024", pos: -120, status: "BREACH", finding: "Lebih saji 2023 Rp920M." },
+      { id: "INV-8843", client: "CV Mega Baja", date: "29-Dec-2023", amount: "345M", terms: "FOB Dest", arrive: "05-Jan-2024", pos: -60, status: "BREACH", finding: "Penjualan prematur Rp345M." },
+      { id: "INV-8844", client: "PT Tridaya", date: "31-Dec-2023", amount: "760M", terms: "Bill & Hold", arrive: "No Ship", pos: 0, status: "FRAUD", finding: "Bill-and-hold tanpa hak kendali." },
+      { id: "BOL-6699", client: "PT Kencana", date: "29-Dec-2023", amount: "540M", terms: "FOB Ship", arrive: "29-Dec-2023", pos: 60, status: "UNRECORDED", finding: "Kurang saji penjualan Rp540M." },
+      { id: "INV-8846", client: "PT Sentosa", date: "02-Jan-2024", amount: "280M", terms: "FOB Ship", arrive: "02-Jan-2024", pos: 120, status: "OK", finding: "Dicatat tepat pada periode 2024." },
+      { id: "INV-8847", client: "CV Prima", date: "03-Jan-2024", amount: "610M", terms: "FOB Dest", arrive: "06-Jan-2024", pos: 180, status: "OK", finding: "Tepat dibukukan pada 2024." }
+    ];
+
+    let currentMode = "vouching";
+    let ajeAccepted = false;
+    let currentIdx = 3; 
+    let autoPlayInterval = null;
+
+    // DOM Elements
+    const carriage = document.getElementById("carriage");
+    const slider = document.getElementById("carriage-slider");
+    const posReadout = document.getElementById("pos-readout");
+    const telemetry = document.getElementById("live-telemetry");
+    const testDirLabel = document.getElementById("test-direction");
+    const needle = document.getElementById("needle-assembly");
+    const opinionLamp = document.getElementById("opinion-lamp");
+    const opinionFlagText = document.getElementById("opinion-flag-text");
+    const ajeStatusTag = document.getElementById("aje-status-tag");
+    const gateShutter = document.getElementById("gate-shutter");
+    const scannerCone = document.getElementById("scanner-cone");
+    const tableBody = document.getElementById("audit-table-body");
+    
+    // KPI Elements
+    const kpiMisstatement = document.getElementById("kpi-misstatement");
+    const kpiOpinion = document.getElementById("kpi-opinion");
+
+    function renderTable() {
+      tableBody.innerHTML = '';
+      AUDIT_SAMPLES.forEach((s, i) => {
+        const tr = document.createElement('tr');
+        tr.id = `row-${i}`;
+        
+        let badgeClass = s.status === 'OK' ? 'success' : (s.status === 'FRAUD' ? 'danger' : 'warning');
+        
+        tr.innerHTML = `
+          <td>
+            <strong>${s.id}</strong><br>
+            <span style="color:var(--text-muted); font-size:10px">${s.client}</span>
+          </td>
+          <td style="font-family:var(--font-mono)">${s.amount}</td>
+          <td><span class="badge badge-${badgeClass}">${s.status}</span></td>
+        `;
+        
+        tr.onclick = () => {
+          stopAutoPlay();
+          updateApparatus(i);
+        };
+        
+        tableBody.appendChild(tr);
+      });
+    }
+
+    function updateApparatus(idx) {
+      currentIdx = idx;
+      const sample = AUDIT_SAMPLES[idx];
+      
+      // Update Carriage
+      carriage.setAttribute("transform", `translate(${sample.pos}, 0)`);
+      slider.value = idx;
+      posReadout.textContent = `${sample.id}`;
+
+      // Highlight Table Row
+      document.querySelectorAll('#audit-table-body tr').forEach(row => row.classList.remove('active-row'));
+      const activeRow = document.getElementById(`row-${idx}`);
+      if(activeRow) {
+        activeRow.classList.add('active-row');
+        activeRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      // Scanner Laser
+      if (sample.status === "OK") {
+        scannerCone.setAttribute("fill", "url(#laser-beam)");
+        scannerCone.style.opacity = "0.4";
+      } else if (sample.status === "BREACH" || sample.status === "FRAUD") {
+        scannerCone.setAttribute("fill", "#f85149");
+        scannerCone.style.opacity = "0.7";
+      } else {
+        scannerCone.setAttribute("fill", "#d29922");
+        scannerCone.style.opacity = "0.7";
+      }
+
+      // Telemetry String
+      telemetry.textContent = `TARGET: ${sample.id} | VAL: ${sample.amount} | NOTE: ${sample.finding}`;
+
+      // Cutoff Gate
+      if (sample.pos < 0) {
+        gateShutter.setAttribute("transform", "rotate(-25 0 -10)");
+      } else if (sample.pos > 0) {
+        gateShutter.setAttribute("transform", "rotate(25 0 -10)");
+      } else {
+        gateShutter.setAttribute("transform", "rotate(0 0 -10)");
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById("btn-vouch").classList.toggle("active", mode === "vouching");
+      document.getElementById("btn-trace").classList.toggle("active", mode === "tracing");
+      testDirLabel.textContent = mode === "vouching" ? "VOUCHING (OCCURRENCE)" : "TRACING (COMPLETENESS)";
+      testDirLabel.style.color = mode === "vouching" ? "var(--accent)" : "var(--success)";
+    }
+
+    function toggleAJE(accepted) {
+      ajeAccepted = accepted;
+      
+      if (accepted) {
+        needle.setAttribute("transform", "rotate(-40 0 0)"); 
+        opinionLamp.setAttribute("fill", "#3fb950");
+        opinionFlagText.textContent = "WTP";
+        
+        ajeStatusTag.className = "badge badge-success";
+        ajeStatusTag.textContent = "ALL 5 AJEs POSTED";
+        
+        kpiMisstatement.textContent = "Rp 0 (Adjusted)";
+        kpiMisstatement.style.color = "var(--success)";
+        kpiOpinion.textContent = "UNMODIFIED";
+        kpiOpinion.style.color = "var(--success)";
+        
+      } else {
+        needle.setAttribute("transform", "rotate(55 0 0)"); 
+        opinionLamp.setAttribute("fill", "#f85149");
+        opinionFlagText.textContent = "ADV";
+        
+        ajeStatusTag.className = "badge badge-danger";
+        ajeStatusTag.textContent = "MANAGEMENT REJECTED";
+        
+        kpiMisstatement.textContent = "Rp 2.715M";
+        kpiMisstatement.style.color = "var(--danger)";
+        kpiOpinion.textContent = "ADVERSE";
+        kpiOpinion.style.color = "var(--danger)";
+      }
+    }
+
+    function stopAutoPlay() {
+      if(autoPlayInterval) {
+        clearInterval(autoPlayInterval);
+        autoPlayInterval = null;
+        document.getElementById("btn-cycle").classList.remove("active");
+      }
+    }
+
+    function triggerPlungerCycle() {
+      if (autoPlayInterval) {
+        stopAutoPlay();
+        return;
+      }
+      
+      document.getElementById("btn-cycle").classList.add("active");
+      let step = currentIdx;
+      autoPlayInterval = setInterval(() => {
+        step = (step + 1) % AUDIT_SAMPLES.length;
+        updateApparatus(step);
+      }, 1000);
+    }
+
+    slider.addEventListener("input", (e) => {
+      stopAutoPlay();
+      updateApparatus(parseInt(e.target.value));
+    });
+
+    // Boot
+    renderTable();
+    toggleAJE(false);
+    updateApparatus(3);
+  </script>
+</body>
+</html>
