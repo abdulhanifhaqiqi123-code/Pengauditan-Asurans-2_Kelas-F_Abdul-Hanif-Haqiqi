@@ -1,5 +1,7 @@
 # Pengauditan dan Asurans 2 – Kelas F
 
+Abdul Hanif Haqiqi-12030124120052
+
 Kumpulan materi dan hasil tugas mata kuliah Pengauditan dan Asurans 2, disusun berdasarkan pertemuan.
 
 ## Ringkasan Output per Pertemuan
